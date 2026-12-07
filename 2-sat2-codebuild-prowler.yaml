@@ -49,12 +49,13 @@ Parameters:
     Type: String
     Default: aws --ignore-exit-code-3
   ProwlerScanType:
-    Description: 'Specify which type of scan to perform. A basic scan runs 13 checks. An Intermediate scan runs all 260+ critical and high checks. A Full scan runs all 650+ checks.'
+    Description: 'Specify which type of scan to perform. A basic scan runs 13 checks. An Intermediate scan runs all 260+ critical and high checks. A Full scan runs all 650+ checks. A PQCReady scan runs the 6 post-quantum cryptography readiness checks.'
     Type: String
     AllowedValues:
       - 'Basic'
       - 'Intermediate'
       - 'Full'
+      - 'PQCReady'
     Default: 'Intermediate'
   ExcludeSecretsChecks:
     Description: 'Set this to true to skip the checks that search resources for hardcoded secrets (Lambda code and layers, ECR images, CodeCommit repositories, CloudWatch log events, user data, environment variables, and similar). These checks download resource content into the scan and can place snippets of what they find in the reports.'
@@ -146,6 +147,19 @@ Mappings:
       ProwlerOptions: --severity critical high
     Full:
       ProwlerOptions: ''
+    # Post-quantum cryptography (PQC) readiness. The first four check that
+    # TLS/SSH endpoints negotiate hybrid ML-KEM key exchange; the last two check
+    # that private PKI roots use ML-DSA signatures. Prowler 5.41.0 has no other
+    # PQC checks. Review this list whenever the prowler version changes.
+    PQCReady:
+      ProwlerOptions: >
+        -c
+        elbv2_listener_pqc_tls_enabled
+        apigateway_domain_name_pqc_tls_enabled
+        cloudfront_distributions_pqc_tls_enabled
+        transfer_server_pqc_ssh_kex_enabled
+        acmpca_certificate_authority_pqc_key_algorithm
+        rolesanywhere_trust_anchor_pqc_pki
   # Checks that search resource content for hardcoded secrets. Used when
   # ExcludeSecretsChecks is true. Prowler has no way to exclude a category, and
   # its 'secrets' category is broader than this (IMDSv2, access key age, Secrets

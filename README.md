@@ -32,6 +32,7 @@ We have developed an inexpensive, easy to deploy, secure, and fast solution to p
   - [Basic Scan](#basic-scan)
   - [Intermediate scan](#intermediate-scan)
   - [Full scan](#full-scan)
+  - [PQC readiness scan](#pqc-readiness-scan)
   - [Secrets checks](#secrets-checks)
 - [Notifications](#notifications)
 - [Reporting Summary](#reporting-summary)
@@ -56,7 +57,7 @@ SATv2 can be customized by updating the CloudFormation parameters. This section 
 
 | Parameter                | Description                                                                                                                                                                                                                                                                                                                               | More information                          |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| ProwlerScanType          | Specify which type of scan to perform. Selecting full without specifying different ProwlerOptions will do a full scan. To perform a specific check, choose Full and append -c <check> to ProwlerOptions.                                                                                                                                  | [Scan types](#scan-types)                 |
+| ProwlerScanType          | Specify which type of scan to perform. Selecting full without specifying different ProwlerOptions will do a full scan. Choose PQCReady to run only the post-quantum cryptography readiness checks. To perform a specific check, choose Full and append -c <check> to ProwlerOptions.                                                                                                                                  | [Scan types](#scan-types)                 |
 | ExcludeSecretsChecks     | Defaults to true, which skips the Prowler checks that search resource content for hardcoded secrets. Set to false to run them.                                                                                                                                                                                                            | [Secrets checks](#secrets-checks)         |
 | MultiAccountScan         | Set this to true if you want to scan all accounts in your organization. You must have deployed the prerequisite template to provision a role, or specify a different ProwlerRole with the appropriate permissions.                                                                                                                        | [Multi-account scan](#multi-account-scan) |
 | Reporting                | Set this to true if you want to summarize the Prowler reports into a single csv. This is helpful when scanning multiple accounts.                                                                                                                                                                                                         | [Reporting Summary](#reporting-summary)   |
@@ -471,7 +472,7 @@ You must have the AWS Command Line Interface (CLI) and valid credentials. For mo
 
 ## Scan types
 
-By default, SAT2 will run an intermediate scan, which runs every critical and high severity check. You can choose to run a basic or full scan by choosing a different ProwlerScanType parameter value.
+By default, SAT2 will run an intermediate scan, which runs every critical and high severity check. You can choose to run a basic, full, or PQC readiness scan by choosing a different ProwlerScanType parameter value.
 
 For example, a single account scan using the intermediate scan option would use this command:
 
@@ -521,6 +522,24 @@ For **ProwlerScanType** choose **Full**.
 For **ProwlerOptions**, append the check. For example, to check only if GuardDuty is enabled, enter:
 
 `aws --ignore-exit-code-3 -c guardduty_is_enabled`
+
+### PQC readiness scan
+To see a list of checks, review [PQC checks](./checks/pqc_checks.txt).
+
+Choose **PQCReady** to run only the checks for [post-quantum cryptography (PQC)](https://aws.amazon.com/security/post-quantum-cryptography/) readiness. Prowler rates these checks low severity, so the intermediate scan does not include them.
+
+These checks look at resources where AWS supports PQC but the customer has to opt in by choosing a setting:
+
+- ELBv2 (ALB and NLB) HTTPS and TLS listeners use a post-quantum TLS security policy.
+- API Gateway REST API custom domain names use a post-quantum TLS security policy.
+- CloudFront distributions use the TLS 1.3-only `TLSv1.3_2025` security policy.
+- Transfer Family servers use a security policy with hybrid post-quantum SSH key exchange.
+- AWS Private CA certificate authorities use an ML-DSA key algorithm.
+- IAM Roles Anywhere trust anchors are backed by an ML-DSA Private CA.
+
+The CloudFront check is stricter than AWS guidance. AWS enables hybrid post-quantum key exchange on every CloudFront security policy for viewer connections, including policies that also allow TLS 1.2. The check fails any distribution that allows TLS 1.2, and every distribution that uses the default `*.cloudfront.net` certificate.
+
+The scan doesn't cover the other services that need customer action for PQC, such as Classic Load Balancers, Site-to-Site VPN, and RDS, Aurora, and DocumentDB engine versions. Prowler has no check for them. AWS lists what each service needs on [Support for Post-Quantum Confidentiality](https://aws.amazon.com/security/post-quantum-cryptography/aws-pq-readiness-confidentiality/).
 
 ### Secrets checks
 By default, SATv2 skips the 23 Prowler checks that search resource content for hardcoded secrets. They cover Lambda code, layers and environment variables, ECR images, CodeCommit repositories, CloudWatch log events, EC2 user data and launch templates, CloudFormation outputs, and the configuration of Amplify, API Gateway, Batch, CodeBuild, Data Pipeline, ECS, Elastic Beanstalk, Glue, SageMaker, SSM documents, and Step Functions. The full list is the `ProwlerExclusions` mapping in the template.
