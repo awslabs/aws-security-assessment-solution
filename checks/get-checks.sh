@@ -1,5 +1,5 @@
 #!/bin/bash
-# This script runs the list checks command to create three text files with the latest checks. Run this from the project root.
+# This script runs the list checks command to create four text files with the latest checks. Run this from the project root.
 
 # Capture the Prowler version used to generate the check lists
 PROWLER_VERSION=$(prowler --version 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | head -n 1)
@@ -39,3 +39,16 @@ prowler aws --no-banner \
     --list-checks \
     | sed 's/\x1b\[[0-9;]*m//g' \
     >> ./checks/full_checks.txt
+
+# Get post-quantum cryptography (PQC) readiness checks
+echo "${VERSION_HEADER}" > ./checks/pqc_checks.txt
+prowler aws --no-banner \
+    --list-checks -c \
+    elbv2_listener_pqc_tls_enabled \
+    apigateway_domain_name_pqc_tls_enabled \
+    cloudfront_distributions_pqc_tls_enabled \
+    transfer_server_pqc_ssh_kex_enabled \
+    acmpca_certificate_authority_pqc_key_algorithm \
+    rolesanywhere_trust_anchor_pqc_pki \
+    | sed 's/\x1b\[[0-9;]*m//g' \
+    >> ./checks/pqc_checks.txt
